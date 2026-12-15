@@ -32,14 +32,14 @@ function Input({ icon: Icon, togglePassword = false, className = '', type, ...pr
       {togglePassword && (
         <button
           type="button"
+          aria-label={showPassword ? 'Hide password' : 'Show password'}
           onClick={() => setShowPassword((prev) => !prev)}
-          className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-200"
-          tabIndex={-1}
+          className="absolute inset-y-0 right-0 flex items-center rounded-r-lg px-3 text-gray-400 hover:text-gray-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500"
         >
           {showPassword ? (
-            <EyeOff className="size-5" />
+            <EyeOff aria-hidden="true" className="size-5" />
           ) : (
-            <Eye className="size-5" />
+            <Eye aria-hidden="true" className="size-5" />
           )}
         </button>
       )}

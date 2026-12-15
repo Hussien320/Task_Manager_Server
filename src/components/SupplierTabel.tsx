@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 export default function SupplierTable() {
   const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);
   const [loadingSuppliers, setLoadingSuppliers] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showSupplierForm, setShowSupplierForm] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -67,12 +68,9 @@ export default function SupplierTable() {
       try {
         const response = await api.suppliers.getAll();
         setSuppliers(response.data.suppliers);
+        setLoadError(null);
       } catch (err) {
-        if (err instanceof ApiException) {
-          setError(err.message);
-        } else {
-          setError('Failed to load suppliers');
-        }
+        setLoadError(err instanceof ApiException ? err.message : 'Failed to load suppliers');
       } finally {
         setLoadingSuppliers(false);
       }
@@ -134,10 +132,11 @@ export default function SupplierTable() {
         <SupplierForm onCreated={() => setRefreshKey((key) => key + 1)} />
       </dialog>
       {error && <p role="alert" className="mb-4 text-sm text-red-400">{error}</p>}
+      {loadError && <p role="alert" className="mb-4 text-sm text-red-400">{loadError}</p>}
       {loadingSuppliers ? (
         <p role="status" className="text-gray-400">Loading suppliers...</p>
       ) : suppliers.length === 0 ? (
-        <p className="text-gray-400">No suppliers found.</p>
+        loadError ? null : <p className="text-gray-400">No suppliers found.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm text-gray-300">

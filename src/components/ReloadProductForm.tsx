@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Package, Plus } from 'lucide-react';
 import { api } from '@/lib/api';
+import type { ProductResponse } from '@/types/Product';
 import { ApiException } from '@/utils/exceptions/ApiException';
 import Input from './ui/Input';
 import Button from './ui/Button';
@@ -11,19 +12,26 @@ import FormError from './ui/FormError';
 function ReloadProductForm() {
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('');
-  const [productId, setProductId] = useState('');
-  const [currentQuantity, setCurrentQuantity] = useState<number | null>(null);
+  const [product, setProduct] = useState<ProductResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [lookupLoading, setLookupLoading] = useState(false);
 
-  async function handleLookup(e?: React.SyntheticEvent<HTMLFormElement>) {
-    e?.preventDefault();
+  function handleNameChange(value: string) {
+    setName(value);
+    setProduct(null);
     setError(null);
     setSuccess(null);
-    setProductId('');
-    setCurrentQuantity(null);
+  }
+
+  async function handleLookup(e: React.SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (lookupLoading || loading) return;
+
+    setError(null);
+    setSuccess(null);
+    setProduct(null);
 
     const trimmedName = name.trim();
     if (!trimmedName) {
@@ -35,8 +43,7 @@ function ReloadProductForm() {
 
     try {
       const response = await api.products.getByName(trimmedName);
-      setProductId(response.data.id);
-      setCurrentQuantity(response.data.quantity);
+      setProduct(response.data);
       setSuccess(`Found ${response.data.name}. Current stock: ${response.data.quantity}`);
     } catch (err) {
       setError(err instanceof ApiException ? err.message : 'Unable to find product');
@@ -47,10 +54,12 @@ function ReloadProductForm() {
 
   async function handleReload(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (lookupLoading || loading) return;
+
     setError(null);
     setSuccess(null);
 
-    if (!productId) {
+    if (!product) {
       setError('Find the product before reloading stock');
       return;
     }
@@ -64,8 +73,8 @@ function ReloadProductForm() {
     setLoading(true);
 
     try {
-      const response = await api.products.reload(productId, parsedQuantity);
-      setCurrentQuantity(response.data.quantity);
+      const response = await api.products.reload(product.id, parsedQuantity);
+      setProduct(response.data);
       setQuantity('');
       setSuccess(`${response.data.name}: stock increased to ${response.data.quantity}`);
     } catch (err) {
@@ -83,22 +92,22 @@ function ReloadProductForm() {
           type="text"
           placeholder="Product name"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => handleNameChange(e.target.value)}
           minLength={2}
           maxLength={100}
           required
           disabled={lookupLoading || loading}
         />
 
-        <Button type="submit" fullWidth isLoading={lookupLoading}>
+        <Button type="submit" fullWidth isLoading={lookupLoading} disabled={loading}>
           {lookupLoading ? 'Finding product...' : 'Find Product'}
         </Button>
       </form>
 
-      {productId && currentQuantity !== null && (
+      {product && (
         <div className="rounded-xl border border-green-700/60 bg-green-950/20 p-4 text-sm text-green-200">
-          Product found: <span className="font-semibold">{name.trim()}</span>
-          <div className="mt-1">Current quantity: {currentQuantity}</div>
+          Product found: <span className="font-semibold">{product.name}</span>
+          <div className="mt-1">Current quantity: {product.quantity}</div>
         </div>
       )}
 
@@ -113,13 +122,13 @@ function ReloadProductForm() {
           max={999999}
           step={1}
           required
-          disabled={loading || !productId}
+          disabled={loading || lookupLoading || !product}
         />
 
         {error && <FormError message={error} />}
         {success && <p role="status" className="text-sm text-green-400">{success}</p>}
 
-        <Button type="submit" fullWidth isLoading={loading} disabled={!productId}>
+        <Button type="submit" fullWidth isLoading={loading} disabled={lookupLoading || !product}>
           {loading ? 'Reloading...' : 'Reload Product'}
         </Button>
       </form>
