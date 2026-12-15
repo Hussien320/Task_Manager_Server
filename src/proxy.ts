@@ -139,26 +139,21 @@ export async function proxy(req: NextRequest) {
       try {
         const { newAccessToken, newRefreshToken } = await authService.refresh(refreshToken);
 
-        const response = NextResponse.next();
-
-        authService.setAccessCookie(response, newAccessToken);
-        authService.setRefreshCookie(response, newRefreshToken);
-
         const payload = authService.validateAccessToken(newAccessToken);
-
-        if (!isApiRoute && !canAccessPage(currentPath, payload.userRole)) {
-          return redirectToUnauthorized(req);
-        }
 
         const requestHeaders = new Headers(req.headers);
         requestHeaders.set('x-user-id', payload.userId);
         requestHeaders.set('x-user-role', payload.userRole);
 
-        console.log(`[Middleware] ✅ Tokens refreshed for ${currentPath}`);
+        const response = !isApiRoute && !canAccessPage(currentPath, payload.userRole)
+          ? redirectToUnauthorized(req)
+          : NextResponse.next({ request: { headers: requestHeaders } });
 
-        return NextResponse.next({
-          request: { headers: requestHeaders },
-        });
+        authService.setAccessCookie(response, newAccessToken);
+        authService.setRefreshCookie(response, newRefreshToken);
+
+        console.log(`[Middleware] ✅ Tokens refreshed for ${currentPath}`);
+        return response;
       } catch (err) {
         if (err instanceof TokenNotFoundException) {
           console.log('[Middleware] Token not found');

@@ -1,10 +1,8 @@
 
- import { User, UserRole } from "@/app/generated/prisma/client";
+import { Prisma, User, UserRole } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import { ROLE } from "@/types/Roles";
-
-
-import { DBException, ItemNotFoundException } from "@/utils/exceptions/RepoException"
+import logger from "@/utils/logger";
+import { DBException, ItemExists, ItemNotFoundException } from "@/utils/exceptions/RepoException";
 
 export  class UserRepo{
     private static instance:UserRepo;
@@ -14,6 +12,58 @@ export  class UserRepo{
         }
         return UserRepo.instance;
     }
+
+    private isEmailUniqueViolation(error: Prisma.PrismaClientKnownRequestError): boolean {
+        const target = error.meta?.target;
+        if (Array.isArray(target)) {
+            return target.length === 1 && target[0] === "email";
+        }
+        if (typeof target === "string") {
+            return target === "email" || target === "User_email_key";
+        }
+
+        const adapterError = error.meta?.driverAdapterError as {
+            cause?: { constraint?: { fields?: string[]; index?: string } };
+        } | undefined;
+        const constraint = adapterError?.cause?.constraint;
+        const fields = constraint?.fields;
+        return (fields?.length === 1 && fields[0] === "email") ||
+            constraint?.index === "User_email_key";
+    }
+
+    async createUser(data: {
+        username: string;
+        email: string;
+        pass_hash: string;
+        role: UserRole;
+        is_verified: boolean;
+    }): Promise<User> {
+        try {
+            return await prisma.user.create({
+                data: {
+                    username: data.username,
+                    email: data.email.trim().toLowerCase(),
+                    pass_hash: data.pass_hash,
+                    role: data.role,
+                    is_verified: data.is_verified,
+                },
+            });
+        } catch (error) {
+            if (error instanceof ItemExists || error instanceof DBException ||
+                error instanceof ItemNotFoundException) {
+                throw error;
+            }
+            if (error instanceof Prisma.PrismaClientKnownRequestError &&
+                error.code === "P2002" && this.isEmailUniqueViolation(error)) {
+                throw new ItemExists();
+            }
+
+            // Raw Prisma errors may contain the submitted password hash.
+            logger.error("Error occurred while creating user");
+            throw new DBException("Error creating user", new Error("Database operation failed"));
+        }
+    }
+
        async getByEmail(email:string):Promise<User>{
         try{
             const targetUser = await prisma.user.findUnique({

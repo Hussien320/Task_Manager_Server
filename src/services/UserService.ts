@@ -3,8 +3,8 @@ import bcrypt from "bcrypt";
 import logger from "@/utils/logger";
 import { ItemNotFoundException } from "@/utils/exceptions/RepoException";
 import { BadRequestException } from "@/utils/exceptions/http/BadRequestException";
-import { User } from "@/app/generated/prisma/browser";
-import { toUserListResponse, UserListResponse } from "@/types/User";
+import { User, UserRole } from "@/app/generated/prisma/browser";
+import { CreateUserRequest, toUserListResponse, toUserResponse, UserListResponse, UserResponse } from "@/types/User";
 
 
 
@@ -16,6 +16,20 @@ export class UserService {
 
       }
       return UserService.instance;
+   }
+
+   async createUser(data: CreateUserRequest): Promise<UserResponse> {
+      const hashedPassword = await bcrypt.hash(data.password, 10);
+
+      const createdUser = await userRepo.createUser({
+         username: data.username,
+         email: data.email,
+         pass_hash: hashedPassword,
+         role: UserRole.EMPLOYEE,
+         is_verified: false,
+      });
+
+      return toUserResponse(createdUser);
    }
 
        async updateVerifiedUser(email:string):Promise<User>{
