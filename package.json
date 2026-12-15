@@ -32,6 +32,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@remotion/cli": "4.0.549",
     "@tailwindcss/postcss": "^4",
     "@types/bcrypt": "^6.0.0",
     "@types/jest": "^30.0.0",
@@ -49,6 +50,7 @@
     "next-test-api-route-handler": "^5.0.7",
     "prisma": "^7.9.1",
     "prisma-mock": "^1.1.0",
+    "remotion": "4.0.549",
     "tailwindcss": "^4",
     "ts-jest": "^29.4.12",
     "ts-node": "^10.9.2",

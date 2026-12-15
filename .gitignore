@@ -41,10 +41,12 @@ yarn-error.log*
 next-env.d.ts
 
 src/app/generated/prisma
+/docs
+*.txt
 
 # AI/agent generated skills
 .claude/skills/
-.windsurf/skills/
+.windsurf/skills/``
 .agents/skills/
 skills-lock.json
 
