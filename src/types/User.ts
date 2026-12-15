@@ -24,6 +24,12 @@ export interface LoginRequest{
   password:string
 }
 
+export interface CreateUserRequest {
+  username: string;
+  email: string;
+  password: string;
+}
+
  export interface VerifyResetRequest  {
   email: string;
   token: string;
