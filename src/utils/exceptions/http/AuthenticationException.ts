@@ -13,6 +13,9 @@ export class InvalidTokenException extends AuthenticationException {
         this.name = "InvalidTokenException";
     }
 }
+// A concurrent response may already have installed the replacement cookies.
+export class StaleRefreshException extends InvalidTokenException {}
+
 export class TokenNotFoundException extends AuthenticationException{
  constructor() {
         super("Token Not Found");
@@ -36,4 +39,3 @@ export class ExpiredTokenException extends AuthenticationException {
         
 
 }
-       

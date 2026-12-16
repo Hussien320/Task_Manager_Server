@@ -39,8 +39,10 @@ import { NextRequest,NextResponse } from "next/server";
           },
           { status: 200 }
         );
+    if (!targetUser.is_active) return response;
     //generate reset token for the pass
     const code=await authService.persistReset(response,{userId:targetUser.id,userRole:toRole(targetUser.role)});
+    if (!code) return response;
     //email generating service
       try {
             await emailService.sendResetPasswordEmail(targetUser.email, code);

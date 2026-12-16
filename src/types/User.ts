@@ -10,10 +10,12 @@ export interface LoginResponse {
   created_at: string;
 }
 export interface UserResponse {
+  id: string;
   name: string;
   email: string;
   role: UserRole;
   is_verified: boolean;
+  is_active: boolean;
 }
 export interface UserListResponse {
   users: UserResponse[];
@@ -37,10 +39,12 @@ export interface CreateUserRequest {
 };
 export function toUserResponse(user:User):UserResponse{
   return{
+    id:user.id,
     name:user.username,
     email:user.email,
     role:user.role,
-    is_verified:user.is_verified
+    is_verified:user.is_verified,
+    is_active:user.is_active
   }
   
 }

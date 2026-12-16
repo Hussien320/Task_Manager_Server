@@ -16,6 +16,24 @@ export const loginSchema = z.object({
     .max(100, { message: "Password is too long" }),
 });
 
+export const createUserSchema = z.strictObject({
+  username: z
+    .string()
+    .trim()
+    .min(1, { message: "Username is required" })
+    .min(2, {
+      message: "Username must be at least 2 characters"
+    })
+    .max(100, { message: "Username is too long" }),
+
+  email: loginSchema.shape.email,
+
+  password: loginSchema.shape.password.refine(
+    (password) => new TextEncoder().encode(password).length <= 72,
+    { message: "Password must not exceed 72 bytes" }
+  ),
+});
+
 export const forgotPasswordSchema=z.object({
   email:z
     .string()

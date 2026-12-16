@@ -50,6 +50,7 @@ const fakeUser = {
   pass_hash: "hashed-password",
   role: "employee",
   is_verified: false,
+  is_active: true,
   created_at: new Date("2026-01-01T00:00:00.000Z"),
 };
 
@@ -73,6 +74,13 @@ beforeEach(() => {
 
 // ── Tests ────────────────────────────────────────────────────────────────────
 describe("POST /api/auth/forgot-password", () => {
+  it("sends no reset code for an inactive account", async () => {
+    mockedUserService.getUserByEmail.mockResolvedValueOnce({ ...fakeUser, is_active: false } as never);
+    expect((await POST(makeRequest(validBody))).status).toBe(200);
+    expect(mockedAuthService.persistReset).not.toHaveBeenCalled();
+    expect(mockedEmailService.sendResetPasswordEmail).not.toHaveBeenCalled();
+  });
+
   describe("successful request", () => {
     it("returns 200 with a confirmation message", async () => {
       const response = await POST(makeRequest(validBody));
