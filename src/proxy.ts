@@ -1,12 +1,11 @@
 // src/proxy.ts
 import { NextRequest, NextResponse } from 'next/server';
+import { DBException } from './utils/exceptions/RepoException';
 import { authService } from './services/AuthService';
 import { hasPermission, PERMISSION, ROLE } from './types/Roles';
 import {
   AuthenticationException,
-  ExpiredTokenException,
-  InvalidTokenException,
-  TokenNotFoundException,
+  StaleRefreshException,
 } from './utils/exceptions/http/AuthenticationException';
 
 // ============================================
@@ -137,9 +136,7 @@ export async function proxy(req: NextRequest) {
     // ────────────────────────────────────────
     if (refreshToken) {
       try {
-        const { newAccessToken, newRefreshToken } = await authService.refresh(refreshToken);
-
-        const payload = authService.validateAccessToken(newAccessToken);
+        const { newAccessToken, newRefreshToken, payload } = await authService.refresh(refreshToken);
 
         const requestHeaders = new Headers(req.headers);
         requestHeaders.set('x-user-id', payload.userId);
@@ -155,16 +152,13 @@ export async function proxy(req: NextRequest) {
         console.log(`[Middleware] ✅ Tokens refreshed for ${currentPath}`);
         return response;
       } catch (err) {
-        if (err instanceof TokenNotFoundException) {
-          console.log('[Middleware] Token not found');
-        } else if (err instanceof ExpiredTokenException) {
-          console.log('[Middleware] EXPIRED TOKEN');
-        } else if (err instanceof InvalidTokenException) {
-          console.log('[Middleware] Invalid token');
-        } else {
-          console.log('[Middleware] Refresh error:', err);
+        if (err instanceof StaleRefreshException) {
+          // Another worker won the rotation. Never overwrite its Set-Cookie headers.
+          return isApiRoute
+            ? NextResponse.json({ success: false, message: 'Session changed. Retry the request.' }, { status: 401 })
+            : NextResponse.redirect(new URL('/login', req.url));
         }
-        // Fall through to "no valid tokens"
+        if (!(err instanceof AuthenticationException)) throw err;
       }
     }
 
@@ -196,25 +190,13 @@ export async function proxy(req: NextRequest) {
     return response;
 
   } catch (err) {
-    console.log('[Middleware] Unexpected error:', err);
-
-    const currentPath = req.nextUrl.pathname;
-    const isApiRoute = currentPath.startsWith('/api/');
-
-    if (isApiRoute) {
-      const response = NextResponse.json(
-        { success: false, message: 'Authentication error' },
-        { status: 401 }
-      );
-      authService.clearAuthCookies(response);
-      return response;
-    }
-
-    const loginUrl = new URL('/login', req.url);
-    loginUrl.searchParams.set('message', 'Please login first');
-    const response = NextResponse.redirect(loginUrl);
-    authService.clearAuthCookies(response);
-    return response;
+    const unavailable = err instanceof DBException;
+    const status = unavailable ? 503 : 500;
+    const message = unavailable ? 'Session service temporarily unavailable' : 'Session check failed';
+    const headers = { 'Cache-Control': 'no-store' };
+    return req.nextUrl.pathname.startsWith('/api/')
+      ? NextResponse.json({ success: false, message }, { status, headers })
+      : new NextResponse(message, { status, headers });
   }
 }
 

@@ -7,6 +7,7 @@ import {
 } from "@/utils/exceptions/http/AuthorizationException";
 import { AuthenticationException } from "@/utils/exceptions/http/AuthenticationException";
 import { BadRequestException } from "@/utils/exceptions/http/BadRequestException";
+import { ConflictException } from "@/utils/exceptions/http/ConflictException";
 import { DBException, ItemExists, ItemNotFoundException } from "@/utils/exceptions/RepoException";
 import logger from "@/utils/logger";
 
@@ -141,6 +142,13 @@ export function handleRouteError(
     // ============================================
 
     // ✅ Validation / business rule failure
+    if (error instanceof ConflictException) {
+        return NextResponse.json(
+            { success: false, message: error.message, errorType: error.name },
+            { status: 409 }
+        );
+    }
+
     if (error instanceof BadRequestException) {
         logger.warn(error.name + ": " + error.message);
         return NextResponse.json(

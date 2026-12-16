@@ -1,6 +1,6 @@
 import { CreateProductRequest,ProductResponse, WithdrawProductRequest } from "@/types/Product";
 import { SupplierListResponse, SupplierRequest,  SupplierResponse } from "@/types/Supplier";
-import { LoginRequest, LoginResponse, UserResponse, VerifyResetRequest } from "@/types/User";
+import { CreateUserRequest, LoginRequest, LoginResponse, UserResponse, VerifyResetRequest } from "@/types/User";
 import { ApiException } from "@/utils/exceptions/ApiException";
 
 function cleanErrorMessage(rawMessage: string): string {
@@ -136,9 +136,7 @@ export const api = {
 
         }>('/api/suppliers',{method:'POST', body: JSON.stringify(credentials)}),
       inactivate:(id:string)=>
-        request<{
-        
-        }>(`/api/suppliers/${id}`,{
+        request<unknown>(`/api/suppliers/${id}`,{
           method:'PUT',
         
         }),
@@ -151,6 +149,11 @@ export const api = {
 
   },
   users: {
+    setActive: (id: string, active: boolean) =>
+      request<{ success: true; message: string }>(
+        `/api/users/${encodeURIComponent(id)}/${active ? "activate" : "deactivate"}`,
+        { method: "PATCH" }
+      ),
     getAll: () =>
       request<{
         success: true;
@@ -160,6 +163,15 @@ export const api = {
         };
       }>('/api/users', {
         method: 'GET',
+      }),
+    add: (credentials: CreateUserRequest) =>
+      request<{
+        success: true;
+        message: string;
+        data: UserResponse;
+      }>('/api/users', {
+        method: 'POST',
+        body: JSON.stringify(credentials),
       }),
   },
  

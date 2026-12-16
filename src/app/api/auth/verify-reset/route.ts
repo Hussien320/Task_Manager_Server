@@ -33,13 +33,13 @@ export async function POST(request:NextRequest) {
             }
             const {data}=parse
             //validate the token
-            const isValidated=await authService.verifyResetToken(data.email,data.token);
-            if(!isValidated){
+            const resetHash=await authService.verifyResetToken(data.email,data.token);
+            if(!resetHash){
                 throw new BadRequestException('Invalid Token')
             }
             //update the pass
            const hashed=await bcrypt.hash(data.password,10);
-            await userService.updatePassword(data.email,hashed);
+            await userService.updatePassword(data.email, hashed, resetHash);
                 logger.info(`Password updated successfully for email: ${data.email}`);
    return NextResponse.json(
   {

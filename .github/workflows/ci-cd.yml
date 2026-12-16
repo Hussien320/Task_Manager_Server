@@ -31,11 +31,10 @@ jobs:
         run: npx prisma generate
       
       - name: Build the app
-        run: npm run build
+        run: JWT_SECRET=$(openssl rand -hex 32) JWT_REFRESH_SECRET=$(openssl rand -hex 32) npm run build
         env:
           NODE_ENV: production
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/stockpulse
-          JWT_SECRET: build-secret-key
       
       - name: Verify build output
         run: |
@@ -111,11 +110,10 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/stockpulse_test
       
       - name: Run tests with coverage
-        run: npm run test:coverage
+        run: JWT_SECRET=$(openssl rand -hex 32) JWT_REFRESH_SECRET=$(openssl rand -hex 32) npm run test:coverage
         env:
           NODE_ENV: test
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/stockpulse_test
-          JWT_SECRET: test-secret-key
           SMTP_HOST: smtp.test.com
           SMTP_PORT: 587
           SMTP_USER: test@example.com

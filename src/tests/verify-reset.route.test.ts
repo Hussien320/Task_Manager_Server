@@ -58,7 +58,7 @@ const validBody = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockedAuthService.verifyResetToken.mockResolvedValue(true);
+  mockedAuthService.verifyResetToken.mockResolvedValue("stored-hash");
   mockedUserService.updatePassword.mockResolvedValue(undefined as never);
   (mockedBcrypt.hash as jest.Mock).mockResolvedValue(HASHED_PASSWORD);
 });
@@ -89,7 +89,8 @@ describe("POST /api/auth/verify-reset", () => {
       expect(mockedBcrypt.hash).toHaveBeenCalledWith(validBody.password, 10);
       expect(mockedUserService.updatePassword).toHaveBeenCalledWith(
         validBody.email,
-        HASHED_PASSWORD
+        HASHED_PASSWORD,
+        "stored-hash"
       );
       expect(mockedUserService.updatePassword).not.toHaveBeenCalledWith(
         validBody.email,

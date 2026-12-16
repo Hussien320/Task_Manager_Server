@@ -35,6 +35,7 @@ model User {
   pass_hash               String
   role                    UserRole  @default(EMPLOYEE)
   is_verified             Boolean   @default(false)
+  is_active               Boolean   @default(true)
   last_login              DateTime?
   reset_password_token    String?
   reset_password_expiresAt DateTime?

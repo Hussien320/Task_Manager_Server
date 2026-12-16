@@ -1,4 +1,5 @@
 
+import { AuthorizationException } from "@/utils/exceptions/http/AuthorizationException";
 import { Prisma, User, UserRole } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import logger from "@/utils/logger";
@@ -86,57 +87,82 @@ export  class UserRepo{
         }
 
     }
-    async updateLoggedInUser(email:string):Promise<User>{
-        try{
-     const updatedUser=       await prisma.user.update({
-                where: {
-                    email: email.trim().toLowerCase(),
-                },
-                data: {
-                    last_login: new Date(),
-                    is_verified: true,
-                },
+    async getSession(userId: string) {
+        try {
+            return await prisma.user.findUnique({
+                where: { id: userId, is_active: true },
+                select: { role: true, refresh_token: true, refresh_token_expires_at: true },
             });
-            return updatedUser
+        } catch (err) {
+            throw new DBException("Error checking session", err as Error);
         }
-        catch(err){
+    }
 
+    async updateLoggedInUser(email: string): Promise<User> {
+        try {
+            return await prisma.user.update({
+                where: { email: email.trim().toLowerCase(), is_active: true },
+                data: { last_login: new Date(), is_verified: true },
+            });
+        } catch (err) {
+            if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
+                throw new AuthorizationException("Account is inactive");
+            }
             throw new DBException("Error updating logged-in user", err as Error);
         }
     }
-    async updateRefreshToken(userId:string,token:string | null,expiryDate:Date | null):Promise<void>{
-        try{
-            await prisma.user.update({
-                where: { id: userId },
-                data: {
-                    refresh_token: token,
-                    refresh_token_expires_at: expiryDate
-                    ,
+
+    async updateRefreshToken(userId: string, token: string, expiry: Date, previous?: string) {
+        try {
+            const result = await prisma.user.updateMany({
+                where: {
+                    id: userId, is_active: true,
+                    ...(previous !== undefined && { refresh_token: previous }),
                 },
+                data: { refresh_token: token, refresh_token_expires_at: expiry },
             });
-
-        }
-        catch(err){
-            throw new DBException('ERRO updating refersh token',err as Error);
-
+            return result.count === 1;
+        } catch (err) {
+            throw new DBException("Error saving session", err as Error);
         }
     }
-    async updateResetToken(userId:string,token:string | null,expiryDate:Date | null):Promise<void>{
-        try{
-            await  prisma.user.update({
-                where:{id:userId},
-                data:{
-                      reset_password_token :token,
-                        reset_password_expiresAt:expiryDate
-                }
 
+    async updateResetToken(userId: string, token: string, expiry: Date) {
+        try {
+            const result = await prisma.user.updateMany({
+                where: { id: userId, is_active: true },
+                data: { reset_password_token: token, reset_password_expiresAt: expiry },
             });
+            return result.count === 1;
+        } catch (err) {
+            throw new DBException("Error saving reset code", err as Error);
         }
-        catch(err){
-            throw new DBException('ERRO updating refersh token',err as Error);
+    }
 
+    // A false result means no employee matched the expected previous state.
+    async setEmployeeActive(userId: string, active: boolean): Promise<boolean> {
+        try {
+            const result = await prisma.user.updateMany({
+                where: {
+                    id: userId,
+                    role: UserRole.EMPLOYEE,
+                    is_active: !active,
+                },
+                data: {
+                    is_active: active,
+                    // Neither transition should carry credentials into a new session.
+                    refresh_token: null,
+                    refresh_token_expires_at: null,
+                    reset_password_token: null,
+                    reset_password_expiresAt: null,
+                },
+            });
+            return result.count === 1;
+        } catch {
+            throw new DBException("Error updating employee status", new Error("Database operation failed"));
         }
-        }
+    }
+
     async getUser(userId:string):Promise<User>{
      try{
         const target=await prisma.user.findUnique({
@@ -165,18 +191,25 @@ export  class UserRepo{
         });
         return user;
     }
-     async updateUserPassword(email:string,pass:string):Promise<void>{
+     async updateUserPassword(email:string,pass:string,resetHash:string){
         try{
-        await prisma.user.update({
+        const result = await prisma.user.updateMany({
             where:{
-                email:email.trim().toLowerCase()
+                email:email.trim().toLowerCase(),
+                is_active: true,
+                reset_password_token: resetHash,
+                reset_password_expiresAt: { gt: new Date() }
             },
             data:{
-                pass_hash:pass,
-                reset_password_token:null,
-                reset_password_expiresAt:null
+                pass_hash: pass,
+                reset_password_token: null,
+                reset_password_expiresAt: null,
+                refresh_token: null,
+                refresh_token_expires_at: null,
+                is_verified: false,
             }
-        })
+        });
+        return result.count === 1;
         }
         catch(err){
             throw new DBException("Error updating user password", err as Error);

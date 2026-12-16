@@ -31,6 +31,8 @@ function makeRequest(body: unknown, { invalidJson = false } = {}): NextRequest {
 
 const validBody = { username: "John Smith", email: "john@example.com", password: "Example123!" };
 const createdUser = {
+  id: "user-1",
+  is_active: true,
   name: validBody.username,
   email: validBody.email,
   role: UserRole.EMPLOYEE,
@@ -149,10 +151,10 @@ describe("POST /api/users", () => {
     });
 
     it.each([
-      "role", "is_verified", "pass_hash", "refresh_token", "reset_password_token",
+      "role", "is_verified", "is_active", "pass_hash", "refresh_token", "reset_password_token",
       "id", "created_at", "updated_at", "last_login", "confirmPassword",
     ])("rejects client-supplied %s", async (field) => {
-      const value = field === "role" ? "ADMIN" : field === "is_verified" ? true : "unexpected";
+      const value = field === "is_active" ? false : field === "role" ? "ADMIN" : field === "is_verified" ? true : "unexpected";
       await expectInvalid({ ...validBody, [field]: value });
     });
   });

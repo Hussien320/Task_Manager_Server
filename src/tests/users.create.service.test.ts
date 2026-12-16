@@ -19,6 +19,7 @@ describe("UserService.createUser", () => {
     mockedRepo.createUser.mockImplementation(async (data) => ({
       ...data,
       id: "user-1",
+      is_active: true,
       last_login: null,
       refresh_token: "private-refresh",
       refresh_token_expires_at: null,
@@ -51,6 +52,7 @@ describe("UserService.createUser", () => {
       role: UserRole.EMPLOYEE, is_verified: false,
     });
     expect(result).toStrictEqual({
+      id: "user-1", is_active: true,
       name: input.username, email: input.email, role: UserRole.EMPLOYEE, is_verified: false,
     });
   });
